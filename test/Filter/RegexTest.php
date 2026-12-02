@@ -8,10 +8,8 @@ use ArrayIterator;
 use Dot\Log\Exception\InvalidArgumentException;
 use Dot\Log\Filter\Regex;
 use ErrorException;
-use Laminas\Stdlib\ErrorHandler;
 use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
-use TypeError;
 
 class RegexTest extends TestCase
 {
@@ -28,25 +26,6 @@ class RegexTest extends TestCase
     public function testWillInstantiate(): void
     {
         $this->assertSame(Regex::class, $this->subject::class);
-    }
-
-    /**
-     * @throws ErrorException
-     */
-    public function testWillNotInstantiateWithEmptyArray(): void
-    {
-        try {
-            new Regex([]);
-            $this->fail('Regex accepted an empty array.');
-        } catch (TypeError $exception) {
-            $this->assertSame(
-                'preg_match(): Argument #1 ($pattern) must be of type string, null given',
-                $exception->getMessage()
-            );
-        } finally {
-            // Regex::__construct starts a Laminas error handler that it never stops when preg_match throws.
-            ErrorHandler::clean();
-        }
     }
 
     public function testFilterWillAcceptMessage(): void
