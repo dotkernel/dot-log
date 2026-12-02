@@ -334,18 +334,18 @@ class AbstractWriterTest extends TestCase
 
     public function testShutdownDoesNothingByDefault(): void
     {
+        $this->expectNotToPerformAssertions();
+
         $writer = new Noop();
         $writer->shutdown();
-
-        $this->assertInstanceOf(Noop::class, $writer);
     }
 
     public function testNoopDiscardsTheEvent(): void
     {
+        $this->expectNotToPerformAssertions();
+
         $writer = new Noop();
 
         $writer->write(['message' => 'discarded']);
-
-        $this->assertInstanceOf(Noop::class, $writer);
     }
 }
