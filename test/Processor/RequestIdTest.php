@@ -42,7 +42,7 @@ class RequestIdTest extends TestCase
     #[BackupGlobals(true)]
     public function testProcessUsesForwardedForHeader(): void
     {
-        $_SERVER['REQUEST_TIME_FLOAT']   = 1700000000.0;
+        $_SERVER['REQUEST_TIME_FLOAT']   = 1_700_000_000.0;
         $_SERVER['HTTP_X_FORWARDED_FOR'] = '203.0.113.7';
         unset($_SERVER['REMOTE_ADDR']);
 
@@ -54,7 +54,7 @@ class RequestIdTest extends TestCase
     #[BackupGlobals(true)]
     public function testProcessUsesRemoteAddress(): void
     {
-        $_SERVER['REQUEST_TIME_FLOAT'] = 1700000000.0;
+        $_SERVER['REQUEST_TIME_FLOAT'] = 1_700_000_000.0;
         unset($_SERVER['HTTP_X_FORWARDED_FOR']);
         $_SERVER['REMOTE_ADDR'] = '198.51.100.3';
 
@@ -66,7 +66,7 @@ class RequestIdTest extends TestCase
     #[BackupGlobals(true)]
     public function testProcessReusesTheSameIdentifier(): void
     {
-        $_SERVER['REQUEST_TIME_FLOAT'] = 1700000000.0;
+        $_SERVER['REQUEST_TIME_FLOAT'] = 1_700_000_000.0;
 
         $first  = $this->subject->process([])['context']['requestId'];
         $second = $this->subject->process([])['context']['requestId'];
