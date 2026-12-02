@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DotTest\Log\Filter;
 
+use ArrayIterator;
 use Dot\Log\Exception\InvalidArgumentException;
 use Dot\Log\Filter\SuppressFilter;
 use PHPUnit\Framework\TestCase;
@@ -42,5 +43,19 @@ class SuppressFilterTest extends TestCase
     {
         $this->expectNotToPerformAssertions();
         $this->subject->suppress(true);
+    }
+
+    public function testWillInstantiateWithTraversable(): void
+    {
+        $result = new SuppressFilter(new ArrayIterator(['suppress' => true]));
+
+        $this->assertFalse($result->filter([]));
+    }
+
+    public function testSuppressFalseAcceptsEvents(): void
+    {
+        $this->subject->suppress(false);
+
+        $this->assertTrue($this->subject->filter([]));
     }
 }

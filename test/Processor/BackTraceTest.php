@@ -32,4 +32,30 @@ class BackTraceTest extends TestCase
         $result = $this->subject->getIgnoredNamespaces();
         $this->assertIsArray($result);
     }
+
+    public function testWillInstantiateWithIgnoredNamespaces(): void
+    {
+        $subject = new Backtrace(['ignoredNamespaces' => 'DotTest\\Log']);
+
+        $this->assertContains('DotTest\\Log', $subject->getIgnoredNamespaces());
+        $this->assertContains('Laminas\\Log', $subject->getIgnoredNamespaces());
+    }
+
+    public function testProcessSkipsFramesInIgnoredNamespaces(): void
+    {
+        $subject = new Backtrace(['ignoredNamespaces' => 'DotTest\\Log']);
+
+        $result = $subject->process([]);
+
+        $this->assertArrayHasKey('context', $result);
+        $this->assertNotSame(self::class, $result['context']['class']);
+    }
+
+    public function testProcessMergesTheExistingContext(): void
+    {
+        $result = $this->subject->process(['context' => ['keep' => 'me']]);
+
+        $this->assertSame('me', $result['context']['keep']);
+        $this->assertArrayHasKey('file', $result['context']);
+    }
 }

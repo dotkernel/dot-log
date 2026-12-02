@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DotTest\Log\Formatter;
 
+use ArrayIterator;
 use DateTime;
 use Dot\Log\Exception\InvalidArgumentException;
 use Dot\Log\Formatter\Simple;
@@ -35,5 +36,34 @@ class SimpleTest extends TestCase
         $input  = ['message' => 'Test Message', 'levelName' => 'Critical'];
         $result = $this->subject->format($input);
         $this->assertIsString($result);
+    }
+
+    public function testWillInstantiateWithTraversable(): void
+    {
+        $subject = new Simple(new ArrayIterator([
+            'format'         => '%message%',
+            'dateTimeFormat' => 'Y-m-d',
+        ]));
+
+        $this->assertSame('Y-m-d', $subject->getDateTimeFormat());
+        $this->assertSame('hello', $subject->format(['message' => 'hello']));
+    }
+
+    public function testFormatNormalizesANonEmptyExtra(): void
+    {
+        $subject = new Simple('%message% %extra%');
+
+        $result = $subject->format(['message' => 'hello', 'extra' => ['key' => 'value']]);
+
+        $this->assertSame('hello {"key":"value"}', $result);
+    }
+
+    public function testFormatTrimsAnEmptyExtra(): void
+    {
+        $subject = new Simple('%message% %extra%');
+
+        $result = $subject->format(['message' => 'hello', 'extra' => []]);
+
+        $this->assertSame('hello', $result);
     }
 }

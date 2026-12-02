@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DotTest\Log\Filter;
 
+use ArrayIterator;
 use Dot\Log\Exception\InvalidArgumentException;
 use Dot\Log\Filter\Level;
 use PHPUnit\Framework\TestCase;
@@ -56,5 +57,13 @@ class LevelTest extends TestCase
         $result = $this->subject->filter($input);
 
         $this->assertFalse($result);
+    }
+
+    public function testWillInstantiateWithTraversable(): void
+    {
+        $result = new Level(new ArrayIterator(['level' => 47, 'operator' => '==']));
+
+        $this->assertSame(Level::class, $result::class);
+        $this->assertTrue($result->filter(['level' => 47]));
     }
 }

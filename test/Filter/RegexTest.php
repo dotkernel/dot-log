@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace DotTest\Log\Filter;
 
+use ArrayIterator;
+use Dot\Log\Exception\InvalidArgumentException;
 use Dot\Log\Filter\Regex;
 use ErrorException;
+use Laminas\Stdlib\ErrorHandler;
+use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
 use TypeError;
 
@@ -31,11 +35,18 @@ class RegexTest extends TestCase
      */
     public function testWillNotInstantiateWithEmptyArray(): void
     {
-        $this->expectExceptionMessage(
-            'preg_match(): Argument #1 ($pattern) must be of type string, null given'
-        );
-        $this->expectException(TypeError::class);
-        new Regex([]);
+        try {
+            new Regex([]);
+            $this->fail('Regex accepted an empty array.');
+        } catch (TypeError $exception) {
+            $this->assertSame(
+                'preg_match(): Argument #1 ($pattern) must be of type string, null given',
+                $exception->getMessage()
+            );
+        } finally {
+            // Regex::__construct starts a Laminas error handler that it never stops when preg_match throws.
+            ErrorHandler::clean();
+        }
     }
 
     public function testFilterWillAcceptMessage(): void
@@ -54,5 +65,35 @@ class RegexTest extends TestCase
         $result = $this->subject->filter($input);
 
         $this->assertFalse($result);
+    }
+
+    /**
+     * @throws ErrorException
+     */
+    public function testWillInstantiateWithTraversable(): void
+    {
+        $result = new Regex(new ArrayIterator(['regex' => '/(a)(b)*(c)/']));
+
+        $this->assertSame(Regex::class, $result::class);
+    }
+
+    /**
+     * @throws ErrorException
+     */
+    #[WithoutErrorHandler]
+    public function testWillNotInstantiateWithInvalidRegex(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid regular expression "/(unclosed/"');
+        new Regex(['regex' => '/(unclosed/']);
+    }
+
+    public function testFilterWillExportAnArrayMessage(): void
+    {
+        $input = ['message' => ['ac']];
+
+        $result = $this->subject->filter($input);
+
+        $this->assertTrue($result);
     }
 }
