@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace DotTest\Log\Filter;
 
+use ArrayIterator;
+use ArrayObject;
 use Dot\Log\Filter\Validator;
 use InvalidArgumentException;
 use Laminas\Validator\NotEmpty;
@@ -48,5 +50,21 @@ class ValidatorTest extends TestCase
         $result = $this->subject->filter($input);
 
         $this->assertFalse($result);
+    }
+
+    public function testWillInstantiateWithTraversable(): void
+    {
+        $result = new Validator(new ArrayIterator(['validator' => new NotEmpty()]));
+
+        $this->assertSame(Validator::class, $result::class);
+    }
+
+    public function testWillNotInstantiateWithObjectThatIsNotAValidator(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'Parameter of type ArrayObject is invalid; must implement Laminas\\Validator\\ValidatorInterface'
+        );
+        new Validator(['validator' => new ArrayObject()]);
     }
 }
