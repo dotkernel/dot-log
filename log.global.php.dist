@@ -23,17 +23,18 @@ return [
                         'level'   => Logger::ALERT,
                         'options' => [
                             // {Y}, {m}, {d} and other date() characters are replaced with the current date
-                            'stream'       => 'log/error-log-{Y}-{m}-{d}.log',
+                            'stream'       => __DIR__ . '/../../log/error-log-{Y}-{m}-{d}.log',
                             // optional, default "simple"; use "json" for one JSON object per line
                             'formatter'    => [
                                 'name' => 'json',
                             ],
+                            // explicitly log all messages
                             'filters'      => [
-                                'importantMessages' => [
+                                'allMessages' => [
                                     'name'    => 'level',
                                     'options' => [
-                                        'operator' => '<=',
-                                        'level'    => Logger::WARN,
+                                        'operator' => '>=',
+                                        'level'    => Logger::EMERG,
                                     ],
                                 ],
                             ],
