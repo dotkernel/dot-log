@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DotTest\Log\Writer;
 
+use ArrayObject;
 use DateTimeImmutable;
 use Dot\Log\Exception\InvalidArgumentException;
 use Dot\Log\Exception\RuntimeException;
@@ -21,11 +22,18 @@ use function file_get_contents;
 use function fileperms;
 use function fopen;
 use function glob;
+use function ini_set;
 use function is_dir;
+use function is_file;
+use function is_link;
+use function is_resource;
 use function mkdir;
 use function rewind;
 use function rmdir;
+use function stream_context_create;
 use function stream_get_contents;
+use function stream_socket_pair;
+use function symlink;
 use function sys_get_temp_dir;
 use function time;
 use function touch;
@@ -33,6 +41,9 @@ use function uniqid;
 use function unlink;
 
 use const PHP_EOL;
+use const STREAM_IPPROTO_IP;
+use const STREAM_PF_UNIX;
+use const STREAM_SOCK_STREAM;
 
 class StreamTest extends TestCase
 {
@@ -249,5 +260,120 @@ class StreamTest extends TestCase
         (new Stream(['stream' => $this->directory . '/app-2026.log', 'stream_format' => 'app-{Y}.log']))->shutdown();
 
         $this->assertFileExists($oldLog);
+    }
+
+    public function testOptionsAsTraversable(): void
+    {
+        $file   = $this->directory . '/app.log';
+        $writer = new Stream(new ArrayObject(['stream' => $file]));
+
+        $writer->write($this->event());
+        $writer->shutdown();
+
+        $this->assertStringContainsString('hello', (string) file_get_contents($file));
+    }
+
+    public function testRejectsAResourceThatIsNotAStream(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Resource is not a stream; received "stream-context"');
+
+        new Stream(stream_context_create());
+    }
+
+    /**
+     * Each case gives a stream, a stream format and a lifetime that must not delete the old log file.
+     *
+     * @return iterable<string, array{string, int|string}>
+     */
+    public static function provideCleanupThatDeletesNothing(): iterable
+    {
+        yield 'stream format without a placeholder' => ['app.log', 1];
+        yield 'lifetime that DateTimeImmutable rejects' => ['app-{Y}.log', '.5'];
+    }
+
+    #[DataProvider('provideCleanupThatDeletesNothing')]
+    public function testCleanupThatDeletesNothing(string $streamFormat, int|string $logLifetime): void
+    {
+        $oldLog = $this->directory . '/app-2020.log';
+        touch($oldLog, time() - 5 * 86400);
+
+        (new Stream([
+            'stream'        => $this->directory . '/current.log',
+            'stream_format' => $streamFormat,
+            'log_lifetime'  => $logLifetime,
+        ]))->shutdown();
+
+        $this->assertFileExists($oldLog);
+    }
+
+    public function testCleanupSkipsAStreamWithoutAPath(): void
+    {
+        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        $this->assertNotFalse($pair);
+
+        (new Stream(['stream' => $pair[0], 'stream_format' => 'app-{Y}.log', 'log_lifetime' => 1]))->shutdown();
+        fclose($pair[1]);
+
+        $this->assertFalse(is_resource($pair[0]), 'the stream is closed');
+    }
+
+    public function testCleanupReportsAStreamOutsideADirectory(): void
+    {
+        $errors = $this->captureErrorLog(static function (): void {
+            (new Stream(['stream' => 'php://memory', 'stream_format' => 'app-{Y}.log', 'log_lifetime' => 1]))
+                ->shutdown();
+        });
+
+        $this->assertStringContainsString('php: is not a directory', $errors);
+    }
+
+    public function testCleanupKeepsLinksAndReportsFilesThatItCannotDelete(): void
+    {
+        $old  = time() - 5 * 86400;
+        $link = $this->directory . '/app-2019.log';
+        $dir  = $this->directory . '/app-2020.log';
+        symlink($this->directory . '/missing-target', $link);
+        mkdir($dir);
+        touch($dir, $old);
+
+        try {
+            $errors = $this->captureErrorLog(function (): void {
+                (new Stream([
+                    'stream'        => $this->directory . '/app-2026.log',
+                    'stream_format' => 'app-{Y}.log',
+                    'log_lifetime'  => 1,
+                ]))->shutdown();
+            });
+
+            $this->assertTrue(is_link($link), 'links are never deleted');
+            $this->assertDirectoryExists($dir);
+            $this->assertStringContainsString($dir . ' could not be deleted', $errors);
+        } finally {
+            rmdir($dir);
+        }
+    }
+
+    /**
+     * Runs the callback and returns what it wrote with error_log().
+     *
+     * @param callable(): void $callback
+     */
+    private function captureErrorLog(callable $callback): string
+    {
+        $file     = sys_get_temp_dir() . '/dot-log-errors-' . uniqid() . '.txt';
+        $previous = ini_set('error_log', $file);
+        try {
+            $callback();
+        } finally {
+            ini_set('error_log', $previous === false ? '' : $previous);
+        }
+
+        $errors = is_file($file) ? (string) file_get_contents($file) : '';
+        if (is_file($file)) {
+            unlink($file);
+        }
+
+        return $errors;
     }
 }

@@ -562,4 +562,50 @@ class LoggerTest extends TestCase
 
         $this->assertTrue($this->writer->shutdown);
     }
+
+    public function testOptionsRegisterTheErrorAndExceptionHandlers(): void
+    {
+        try {
+            $logger = new Logger(['errorhandler' => true, 'exceptionhandler' => true]);
+
+            $this->assertFalse(Logger::registerErrorHandler($logger), 'the error handler is registered');
+            $this->assertFalse(Logger::registerExceptionHandler($logger), 'the exception handler is registered');
+        } finally {
+            Logger::unregisterErrorHandler();
+            Logger::unregisterExceptionHandler();
+        }
+    }
+
+    /**
+     * PHP cannot remove a shutdown function, so this registration stays until the test process ends.
+     */
+    public function testOptionsRegisterTheFatalErrorShutdownFunction(): void
+    {
+        $logger = new Logger(['fatal_error_shutdownfunction' => true]);
+
+        $this->assertFalse(Logger::registerFatalErrorShutdownFunction($logger), 'it registers only once');
+    }
+
+    public function testWriterSpecAsTraversable(): void
+    {
+        $logger = new Logger(['writers' => [new ArrayObject(['name' => 'noop'])]]);
+
+        $this->assertInstanceOf(Noop::class, $logger->getWriters()->toArray()[0]);
+    }
+
+    public function testDestructorShutsTheOtherWritersDownWhenOneFails(): void
+    {
+        $failing = new class extends MemoryWriter {
+            public function shutdown(): void
+            {
+                throw new Exception('shutdown failed');
+            }
+        };
+        $logger  = new Logger();
+        $logger->addWriter($failing);
+        $logger->addWriter($this->writer);
+        unset($logger);
+
+        $this->assertTrue($this->writer->shutdown);
+    }
 }

@@ -9,6 +9,7 @@ use DateTime;
 use DateTimeImmutable;
 use Dot\Log\Formatter\AbstractFormatter;
 use Dot\Log\Formatter\FormatterInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 use Stringable;
@@ -78,6 +79,49 @@ class AbstractFormatterTest extends TestCase
         $this->assertSame(
             ['date' => '2026-01-02'],
             $this->subject->normalizeEvent(['date' => new DateTimeImmutable('2026-01-02')])
+        );
+    }
+
+    /**
+     * @return iterable<string, array{string|iterable<string, mixed>|null, string}>
+     */
+    public static function provideDateTimeFormatOptions(): iterable
+    {
+        yield 'string' => ['Y', 'Y'];
+        yield 'array' => [['dateTimeFormat' => 'Y'], 'Y'];
+        yield 'traversable' => [new ArrayObject(['dateTimeFormat' => 'Y']), 'Y'];
+        yield 'array without the key' => [[], FormatterInterface::DEFAULT_DATETIME_FORMAT];
+        yield 'null' => [null, FormatterInterface::DEFAULT_DATETIME_FORMAT];
+    }
+
+    /**
+     * @param string|iterable<string, mixed>|null $options
+     */
+    #[DataProvider('provideDateTimeFormatOptions')]
+    public function testDateTimeFormatFromTheConstructor(string|iterable|null $options, string $expected): void
+    {
+        $formatter = new class ($options) extends AbstractFormatter {
+            /**
+             * @param array<string, mixed> $event
+             */
+            public function format(array $event): string
+            {
+                return '';
+            }
+        };
+
+        $this->assertSame($expected, $formatter->getDateTimeFormat());
+    }
+
+    public function testNormalizesAClosedResource(): void
+    {
+        $resource = fopen('php://memory', 'r');
+        $this->assertNotFalse($resource);
+        fclose($resource);
+
+        $this->assertSame(
+            ['resource' => 'resource (closed)'],
+            $this->subject->normalizeEvent(['resource' => $resource])
         );
     }
 }
