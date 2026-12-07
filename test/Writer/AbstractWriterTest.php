@@ -186,4 +186,16 @@ class AbstractWriterTest extends TestCase
 
         $this->assertCount(1, $writer->events);
     }
+
+    public function testFilterOptionsAsTraversable(): void
+    {
+        $writer = new MemoryWriter([
+            'filters' => [['name' => 'level', 'options' => new ArrayObject(['level' => Logger::ERR])]],
+        ]);
+
+        $writer->write(['level' => Logger::INFO]);
+        $writer->write(['level' => Logger::ERR]);
+
+        $this->assertCount(1, $writer->events);
+    }
 }

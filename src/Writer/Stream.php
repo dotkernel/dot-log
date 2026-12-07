@@ -121,7 +121,7 @@ class Stream extends AbstractWriter
         if (is_resource($streamOrUrl)) {
             if ('stream' !== get_resource_type($streamOrUrl)) {
                 throw new InvalidArgumentException(sprintf(
-                    'Resource is not a stream; received "%s',
+                    'Resource is not a stream; received "%s"',
                     get_resource_type($streamOrUrl)
                 ));
             }

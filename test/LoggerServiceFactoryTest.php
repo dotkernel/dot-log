@@ -131,4 +131,15 @@ class LoggerServiceFactoryTest extends TestCase
 
         (new LoggerServiceFactory())($container, Logger::class);
     }
+
+    public function testConfigAndLogConfigAsTraversable(): void
+    {
+        $container = new InMemoryContainer([
+            'config' => new ArrayObject(['log' => new ArrayObject(['writers' => [['name' => 'noop']]])]),
+        ]);
+
+        $logger = (new LoggerServiceFactory())($container, Logger::class);
+
+        $this->assertInstanceOf(Noop::class, $logger->getWriters()->toArray()[0]);
+    }
 }

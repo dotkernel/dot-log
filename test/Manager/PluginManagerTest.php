@@ -240,4 +240,14 @@ class PluginManagerTest extends TestCase
         $this->assertSame($filters, $writer->getFilterPluginManager());
         $this->assertSame($formatters, $writer->getFormatterPluginManager());
     }
+
+    public function testFactoryThatIsNotCallableIsReported(): void
+    {
+        $manager = new FilterPluginManager(null, ['factories' => ['x' => stdClass::class]]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Factory for plugin "x" is not callable');
+
+        $manager->build('x');
+    }
 }
